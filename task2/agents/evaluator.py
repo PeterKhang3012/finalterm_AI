@@ -233,18 +233,17 @@ class StateEvaluator:
                 if (r, c) in state.walls:
                     break
                 urgency = 1.0 if step <= 3 else 0.5
-                if bullet.owner_id == opp_id:
-                    if (r, c) == (my_tank.row, my_tank.col):
-                        score -= self.w_bullet_hit_tank * urgency
-                        break
-                    if (r, c) == (my_base.row, my_base.col):
-                        score -= self.w_bullet_hit_base * urgency
-                        break
-                elif bullet.owner_id == player_id:
-                    if (r, c) == (opp_tank.row, opp_tank.col):
-                        score += self.w_bullet_hit_tank * urgency
-                        break
-                    if (r, c) == (opp_base.row, opp_base.col):
-                        score += self.w_bullet_hit_base * urgency
-                        break
+                pos = (r, c)
+                if my_tank.hp > 0 and pos == (my_tank.row, my_tank.col):
+                    score -= self.w_bullet_hit_tank * urgency
+                    break
+                if my_base.hp > 0 and pos == (my_base.row, my_base.col):
+                    score -= self.w_bullet_hit_base * urgency
+                    break
+                if opp_tank.hp > 0 and pos == (opp_tank.row, opp_tank.col):
+                    score += self.w_bullet_hit_tank * urgency
+                    break
+                if opp_base.hp > 0 and pos == (opp_base.row, opp_base.col):
+                    score += self.w_bullet_hit_base * urgency
+                    break
         return score
