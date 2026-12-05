@@ -1,7 +1,6 @@
 """Tkinter board and step-by-step playback of the Kakuro solver."""
 
 from collections import Counter
-from dataclasses import replace
 import tkinter as tk
 from tkinter import ttk
 
@@ -12,7 +11,8 @@ from solver import KakuroSolver, Step
 BOARD_SIZE = 576
 MAX_CELL_SIZE = 96
 HIGHLIGHT = {
-    "propagate": "#bde4ff",
+    "propagate": "#e5f3fc",
+    "unchanged": "#e5f3fc",
     "guess": "#ffe5a1",
     "conflict": "#ffb6b6",
     "backtrack": "#e6cffb",
@@ -35,6 +35,8 @@ class KakuroUI:
         self.selector.current(0)
         self.selector.pack(side="left", padx=(0, 8))
         self.selector.bind("<<ComboboxSelected>>", self.reset)
+        self.previous_button = ttk.Button(controls, text="Bước trước", command=self.retreat)
+        self.previous_button.pack(side="left", padx=(0, 6))
         self.next_button = ttk.Button(controls, text="Bước tiếp", command=self.advance)
         self.next_button.pack(side="left")
         self.play_button = ttk.Button(controls, text="Tự chạy", command=self.toggle_play)
@@ -75,7 +77,10 @@ class KakuroUI:
     def reset(self, _event: tk.Event | None = None) -> None:
         self.pause()
         self.steps = KakuroSolver(self.puzzle).solve_steps()
+        self.timeline: list[Step] = []
+        self.position = 0
         self.counts: Counter[str] = Counter()
+        self.previous_button.state(["disabled"])
         self.next_button.state(["!disabled"])
         self.play_button.state(["!disabled"])
         self.history.configure(state="normal")
@@ -88,7 +93,8 @@ class KakuroUI:
 
     def update_status(self) -> None:
         self.status.configure(text=(
-            f"Lan truyền {self.counts['propagate']}   |   "
+            f"Thu hẹp {self.counts['propagate']}   |   "
+            f"Giữ nguyên {self.counts['unchanged']}   |   "
             f"Thử {self.counts['guess']}   |   Quay lui {self.counts['backtrack']}"
         ))
 
@@ -106,6 +112,7 @@ class KakuroUI:
         large_font = ("TkDefaultFont", -max(1, round(cell_size * 0.47)), "bold")
         step = self.current_step
         marked = set(step.cells) if step else set()
+        narrowed = set(step.changed_cells) if step else set()
         for row, tokens in enumerate(self.puzzle.grid, 1):
             for column, token in enumerate(tokens, 1):
                 x = x_start + (column - 1) * cell_size
@@ -113,6 +120,8 @@ class KakuroUI:
                 cell = row, column
                 if token == ".":
                     color = HIGHLIGHT[step.kind] if cell in marked and step else "white"
+                    if cell in narrowed:
+                        color = "#a7d7f8"
                     self.board.create_rectangle(x, y, x + cell_size, y + cell_size, fill=color)
                     domain = self.domains[cell]
                     if len(domain) == 1:
@@ -142,30 +151,21 @@ class KakuroUI:
                                                text=down, fill="white", font=small_font)
 
     def advance(self) -> bool:
-        step = next(self.steps, None)
-        if step is None:
-            return False
-        restored = []
-        if step.kind == "backtrack":
-            for cell in self.puzzle.cells:
-                before = self.domains[cell]
-                after = step.domains[cell]
-                if before < after:
-                    restored.append(cell)
-            step = replace(step, cells=tuple(restored))
-        message = step.message
-        if restored:
-            cell = restored[0]
-            before = ", ".join(map(str, sorted(self.domains[cell])))
-            after = ", ".join(map(str, sorted(step.domains[cell])))
-            message += f"\nÔ {cell}: {{{before}}} → {{{after}}}"
+        if self.position == len(self.timeline):
+            step = next(self.steps, None)
+            if step is None:
+                return False
+            self.timeline.append(step)
+        step = self.timeline[self.position]
+        self.position += 1
+        self.previous_button.state(["!disabled"])
         self.counts[step.kind] += 1
         self.domains = step.domains
         self.current_step = step
         self.draw()
         self.update_status()
         self.history.configure(state="normal")
-        self.history.insert("end", f"{sum(self.counts.values())}. {message}\n")
+        self.history.insert("end", f"{self.position}. {step.message}\n")
         self.history.see("end")
         self.history.configure(state="disabled")
         if step.kind in {"solved", "unsolved"}:
@@ -174,6 +174,28 @@ class KakuroUI:
             self.play_button.state(["disabled"])
             return False
         return True
+
+    def retreat(self) -> None:
+        if self.position == 0:
+            return
+        self.pause()
+        self.play_button.state(["!disabled"])
+        self.counts[self.timeline[self.position - 1].kind] -= 1
+        self.history.configure(state="normal")
+        self.history.delete(f"{self.position}.0", "end-1c")
+        self.history.see("end")
+        self.history.configure(state="disabled")
+
+        self.position -= 1
+        if self.position:
+            self.current_step = self.timeline[self.position - 1]
+            self.domains = self.current_step.domains
+        else:
+            self.previous_button.state(["disabled"])
+            self.current_step = None
+            self.domains = self.puzzle.initial_domains()
+        self.draw()
+        self.update_status()
 
     def pause(self) -> None:
         if self.timer is not None:

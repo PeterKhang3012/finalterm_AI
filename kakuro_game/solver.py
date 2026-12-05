@@ -13,6 +13,7 @@ class Step:
     domains: Domains
     message: str
     cells: tuple[Cell, ...] = ()
+    changed_cells: tuple[Cell, ...] = ()
 
 
 class KakuroSolver:
@@ -53,7 +54,12 @@ class KakuroSolver:
             if changed:
                 yield Step(
                     "propagate", domains.copy(), f"Thu hẹp miền theo dãy {run.label}.",
-                    tuple(changed),
+                    run.cells, tuple(changed),
+                )
+            else:
+                yield Step(
+                    "unchanged", domains.copy(),
+                    f"Xét dãy {run.label}. Miền giữ nguyên.", run.cells,
                 )
 
 
