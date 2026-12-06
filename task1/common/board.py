@@ -1,5 +1,5 @@
 class Board:
-    EMPTY = -1   # hằng số: cột chưa đặt hậu
+    EMPTY = -1   
 
     def __init__(self, n, queens=None):
         self._n = n
@@ -11,23 +11,21 @@ class Board:
 
     @property
     def queens(self):
-        return list(self._queens)         
+        return list(self._queens)          
 
     def row_of(self, col):
         return self._queens[col]
 
-    # thay đổi bàn cờ
+    # Mutator: place (or move) the queen of column col to row row
     def place(self, col, row):
-        """Đặt (hoặc dời) hậu của cột col sang hàng row."""
         self._queens[col] = row
 
-    #luật cờ 
+    # Attack rule
     @staticmethod
     def attacks(h1, c1, h2, c2):
         return h1 == h2 or abs(h1 - h2) == abs(c1 - c2)
 
     def conflicts_at(self, row, col):
-        """Số hậu ở CỘT KHÁC đang ăn ô (row, col). Bỏ qua cột chưa đặt."""
         count = 0
         for other in range(self._n):
             r = self._queens[other]
@@ -35,19 +33,28 @@ class Board:
                 count += 1
         return count
 
+    # Columns whose queen is currently under attack
     def conflicted_columns(self):
-        """Danh sách các cột có hậu đang bị ăn."""
         return [c for c in range(self._n) if self.conflicts_at(self._queens[c], c) > 0]
 
+    # All N queens placed and no pair attacks each other
     def is_valid(self):
-        """Đủ N hậu và không cặp nào ăn nhau."""
         if Board.EMPTY in self._queens:
             return False
         return len(self.conflicted_columns()) == 0
 
-    # hiển thị
+    # Output formatting
+    def solution_text(self, limit=None):
+        if limit is None or self._n <= limit:
+            return str(self._queens)
+        return str(self._queens[:limit])[:-1] + ", ...]"
+
     def __str__(self):
-        lines = []
+        w = len(str(self._n - 1))                       
+        cols = " ".join(str(c).rjust(w) for c in range(self._n))
+        lines = [" " * (w + 4) + cols,                     
+                 " " * (w + 2) + "+" + "-" * (len(cols) + 1)]
         for row in range(self._n):
-            lines.append(" ".join("Q" if self._queens[c] == row else "." for c in range(self._n)))
+            cells = " ".join(("Q" if self._queens[c] == row else ".").rjust(w) for c in range(self._n))
+            lines.append(f"{str(row).rjust(w)}  | {cells}")
         return "\n".join(lines)

@@ -1,25 +1,4 @@
-# ======================================================================
-#  Biến mệnh đề:  x(hang, cot) = True  <=>  ô đó có hậu.
-#  PySAT chỉ nhận biến là số nguyên dương, nên đánh số:
-#
-#        id = hang * N + cot + 1
-#
-#  Ví dụ N = 4:
-#        cot:   0   1   2   3
-#   hang 0:     1   2   3   4
-#   hang 1:     5   6   7   8
-#   hang 2:     9  10  11  12
-#   hang 3:    13  14  15  16
-#
-#  Số âm = phủ định:  -6  nghĩa là  NOT x(1,1)  (ô (1,1) trống).
-#
-#  OOP: tách việc "đánh số" ra 1 lớp riêng (Single Responsibility)
-#  -> các lớp ràng buộc và SAT solver dùng chung, không ai phải tự tính.
-# ======================================================================
-
-
 class VariableMapper:
-
     def __init__(self, n):
         self._n = n
 

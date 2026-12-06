@@ -1,64 +1,54 @@
-# Chạy (đứng ở thư mục nqueens/):   python -m task3.run
-# So sánh Min-Conflicts chuẩn với bản có heuristic chọn biến.
-#
-# SO SÁNH CÔNG BẰNG: ở lần chạy thứ t, CẢ HAI thuật toán dùng cùng seed = t
-# -> xuất phát từ CÙNG 1 phép gán ban đầu. Khác biệt chỉ do cách chọn biến.
-
+from common.table_printer import TablePrinter
+from common.task_runner import TaskRunner
 from task3.min_conflicts import MinConflictsSolver
 from task3.heuristic_min_conflicts import HeuristicMinConflictsSolver
 
-SIZES = [8, 16, 32, 64, 100]     # các giá trị N cần thử
-REPEATS = 20                     # số lần chạy cho mỗi N
-MAX_STEPS = 10_000               # số bước tối đa trước khi bỏ cuộc
-ALGORITHMS = [MinConflictsSolver, HeuristicMinConflictsSolver]
-HEADERS = ["Thuật toán", "N", "Thành công", "Số bước TB", "Thời gian TB (s)"]
 
+class Task3Experiment(TaskRunner):
 
-def print_table(headers, rows):
-    """In danh sách rows thành bảng có khung, các cột thẳng hàng."""
-    widths = [max(len(str(x)) for x in [h] + [r[i] for r in rows]) for i, h in enumerate(headers)]
+    title = "Task 3 – Min-Conflicts"
+    HEADERS = ["Algorithm", "N", "Success", "Avg. steps", "Avg. time (s)"]
 
-    def line(left, mid, right):
-        return left + mid.join("─" * (w + 2) for w in widths) + right
+    def __init__(self, sizes=(8, 16, 32, 64, 100, 200, 500), repeats=20,
+                 max_steps=1_000, example_n=8):
+        self._sizes = sizes            # N values to test
+        self._repeats = repeats        # runs per N (the algorithm is stochastic)
+        self._max_steps = max_steps    # step limit before giving up
+        self._example_n = example_n    # N of the sample solution
+        # POLYMORPHISM: two different solver classes used through the same interface
+        self._algorithms = [MinConflictsSolver, HeuristicMinConflictsSolver]
 
-    def row_text(cells):
-        parts = []
-        for i, (c, w) in enumerate(zip(cells, widths)):
-            # cột đầu (tên thuật toán) căn trái, các cột số căn phải
-            parts.append(str(c).ljust(w) if i == 0 else str(c).rjust(w))
-        return "│ " + " │ ".join(parts) + " │"
+    def run(self):
+        self.print_heading(self.title)
+        self.show_example()
+        self.run_experiment()
 
-    print(line("┌", "┬", "┐"))
-    print(row_text(headers))
-    print(line("├", "┼", "┤"))
-    for r in rows:
-        print(row_text(r))
-    print(line("└", "┴", "┘"))
+    # 1) Sample solution
+    def show_example(self):
+        result = HeuristicMinConflictsSolver(max_steps=self._max_steps, seed=0).solve(self._example_n)
+        print(f"SAMPLE SOLUTION (N = {self._example_n}, heuristic variant)")
+        print(result.board)
+        print(f"Valid: {'Yes' if result.success else 'No'}  |  "
+              f"Steps: {result.info['steps']}  |  "
+              f"Time: {result.elapsed:.4f} s\n")
 
-
-def main():
-    # ---- Phần 1: lời giải mẫu ----
-    result = HeuristicMinConflictsSolver(seed=0).solve(8)
-    print("LỜI GIẢI MẪU (N = 8, bản heuristic)")
-    print(result.board)
-    print(f"Hợp lệ: {'Có' if result.success else 'Không'}  |  "
-          f"Số bước: {result.info['steps']}  |  "
-          f"Thời gian: {result.elapsed:.4f} s\n")
-
-    # ---- Phần 2: thực nghiệm, in bảng ----
-    print(f"SO SÁNH 2 THUẬT TOÁN ({REPEATS} lần chạy / mỗi N, max_steps = {MAX_STEPS})")
-    rows = []
-    for n in SIZES:
-        for algorithm in ALGORITHMS:
-            # lần chạy thứ t dùng seed = t cho cả 2 thuật toán (đa hình: cùng gọi solve)
-            results = [algorithm(max_steps=MAX_STEPS, seed=t).solve(n) for t in range(REPEATS)]
-            success = sum(1 for r in results if r.success)
-            avg_steps = sum(r.info["steps"] for r in results) / REPEATS
-            avg_time = sum(r.elapsed for r in results) / REPEATS
-            rows.append([algorithm.name, n, f"{success}/{REPEATS}", f"{avg_steps:.1f}", f"{avg_time:.4f}"])
-
-    print_table(HEADERS, rows)
+    # 2) Experiment: each (algorithm, N) pair is run `repeats` times and averaged
+    def run_experiment(self):
+        print(f"COMPARISON OF THE TWO ALGORITHMS ({self._repeats} runs per N, "
+              f"max_steps = {self._max_steps})")
+        table = TablePrinter(self.HEADERS, left_columns=[0])
+        for n in self._sizes:
+            for algorithm in self._algorithms:
+                # run t uses seed = t for both algorithms
+                results = [algorithm(max_steps=self._max_steps, seed=t).solve(n)
+                           for t in range(self._repeats)]
+                success = sum(1 for r in results if r.success)
+                avg_steps = sum(r.info["steps"] for r in results) / self._repeats
+                avg_time = sum(r.elapsed for r in results) / self._repeats
+                table.add_row([algorithm.name, n, f"{success}/{self._repeats}",
+                               f"{avg_steps:.1f}", f"{avg_time:.4f}"])
+        table.print()
 
 
 if __name__ == "__main__":
-    main()
+    Task3Experiment().run()

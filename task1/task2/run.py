@@ -1,51 +1,51 @@
+from common.table_printer import TablePrinter
+from common.task_runner import TaskRunner
 from task2.sat_solver import SATSolver
 
-SIZES = [4, 8, 16, 32, 50, 64, 100]  # các giá trị N cần thử
-HEADERS = ["N", "Số biến", "Số mệnh đề", "Hợp lệ", "Thời gian (s)"]
 
+class Task2Experiment(TaskRunner):
 
-def print_table(headers, rows):
-    widths = [max(len(str(x)) for x in [h] + [r[i] for r in rows]) for i, h in enumerate(headers)]
+    title = "Task 2 – Solving with Glucose3"
+    HEADERS = ["N", "Variables", "Clauses", "Encoding (s)", "Glucose3 solve (s)",
+               "Valid", "Solution (col → row)"]
+    SOLUTION_LIMIT = 6        
 
-    def line(left, mid, right):
-        return left + mid.join("─" * (w + 2) for w in widths) + right
+    def __init__(self, sizes=(4, 8, 16, 32, 50, 64, 100), example_n=8):
+        self._sizes = sizes           
+        self._example_n = example_n    
+        self._solver = SATSolver()     
 
-    def row_text(cells):
-        return "│ " + " │ ".join(str(c).rjust(w) for c, w in zip(cells, widths)) + " │"
+    def run(self):
+        self.print_heading(self.title)
+        self.show_example()
+        self.run_experiment()
 
-    print(line("┌", "┬", "┐"))
-    print(row_text(headers))
-    print(line("├", "┼", "┤"))
-    for r in rows:
-        print(row_text(r))
-    print(line("└", "┴", "┘"))
+    def show_example(self):
+        result = self._solver.solve(self._example_n)
+        print(f"SAMPLE SOLUTION (N = {self._example_n})")
+        print(result.board)
+        print(f"\nSolution (col → row): {result.board.solution_text()}")
+        print(f"Valid: {'Yes' if result.success else 'No'}  |  "
+              f"Clauses: {result.info['num_clauses']}  |  "
+              f"Encoding: {result.info['encode_time']:.6f} s  |  "
+              f"Glucose3 solve: {result.info['solve_time']:.6f} s\n")
 
-
-def main():
-    solver = SATSolver()
-
-    # lời giải mẫu 
-    result = solver.solve(8)
-    print("LỜI GIẢI MẪU VỚI N = 8)")
-    print(result.board)
-    print(f"Hợp lệ: {'Có' if result.success else 'Không'}  |  "
-          f"Số mệnh đề: {result.info['num_clauses']}  |  "
-          f"Thời gian: {result.elapsed:.4f} s\n")
-
-    #thực nghiệm, in bảng 
-    print("THỰC NGHIỆM GLUCOSE3 VỚI N>=4 TĂNG DẦN")
-    rows = []
-    for n in SIZES:
-        result = solver.solve(n)
-        rows.append([
-            n,
-            result.info["num_vars"],
-            result.info["num_clauses"],
-            "Có" if result.success else "Không",
-            f"{result.elapsed:.4f}",
-        ])
-    print_table(HEADERS, rows)
+    def run_experiment(self):
+        print("GLUCOSE3 EXPERIMENT WITH INCREASING N")
+        table = TablePrinter(self.HEADERS, left_columns=[6])
+        for n in self._sizes:
+            result = self._solver.solve(n)
+            table.add_row([
+                n,
+                result.info["num_vars"],
+                result.info["num_clauses"],
+                f"{result.info['encode_time']:.6f}",
+                f"{result.info['solve_time']:.6f}",
+                "Yes" if result.success else "No",
+                result.board.solution_text(self.SOLUTION_LIMIT) if result.board else "UNSAT",
+            ])
+        table.print()
 
 
 if __name__ == "__main__":
-    main()
+    Task2Experiment().run()
